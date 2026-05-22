@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IOT HUD - CONTROL & TELEMETRÍA SCI-FI</title>
+  
+  <!-- Estilos del Sistema -->
+  <link rel="stylesheet" href="css/style.css">
+  
+  <!-- Dependencia Client Socket.io (CDN Seguro para recibir MQTT en tiempo real) -->
+  <script src="https://cdn.socket.io/4.7.1/socket.io.min.js"></script>
+</head>
+<body>
+
+  <div class="app-container">
+
+    <!-- ==========================================
+         1. SPLASH / PANTALLA DE CARGA
+         ========================================== -->
+    <div id="splash-screen" class="splash-wrapper">
+      <div class="radar-loader">
+        <div class="radar-center"></div>
+      </div>
+      <h1 class="splash-title">SISTEMA IoT HUD</h1>
+      <div id="typewriter" class="typewriter-text">SISTEMA IOT - INICIANDO...</div>
+      <div class="progress-container">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         2. LOGIN Y REGISTRO TERMINAL
+         ========================================== -->
+    <div id="auth-screen" class="auth-wrapper hidden">
+      <div class="terminal-card bracket-decor">
+        <div class="card-header-line"></div>
+        
+        <div class="auth-header">
+          <h2 id="auth-panel-title">ACCESO AL SISTEMA</h2>
+          <p id="auth-panel-sub">INGRESE SUS CREDENCIALES DE ENLACE</p>
+        </div>
+
+        <form id="login-form">
+          <!-- Campo Nombre (Solo visible en registro) -->
+          <div class="form-group" id="form-group-name" style="display: none;">
+            <label for="reg-nombre">Nombre de Operador</label>
+            <input type="text" id="reg-nombre" placeholder="OPERADOR_01">
+          </div>
+
+          <div class="form-group">
+            <label for="login-email">Frecuencia Email</label>
+            <input type="email" id="login-email" required placeholder="canal@iot.net">
+          </div>
+
+          <div class="form-group">
+            <label for="login-password">Firma Digital (Contraseña)</label>
+            <input type="password" id="login-password" required placeholder="••••••••">
+          </div>
+
+          <button type="submit" class="btn-neon" id="submit-auth">INICIAR SESIÓN</button>
+        </form>
+
+        <div class="auth-switch">
+          <span style="color: var(--text-sec);">¿No tiene un enlace activo?</span>
+          <a href="#" id="switch-auth">REGISTRAR ENLACE DISPOSITIVO</a>
+        </div>
+        
+        <div class="bracket-bottom"></div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         3. DASHBOARD PRINCIPAL HUD
+         ========================================== -->
+    <div id="dashboard-screen" class="dashboard-wrapper hidden">
+      
+      <!-- HEADER DEL HUD -->
+      <header class="hud-header">
+        <div class="hud-logo">
+          <div class="hud-logo-icon"></div>
+          <h1>HUD COCKPIT v1.0.4</h1>
+        </div>
+        
+        <div class="hud-status-panel">
+          <div class="hud-status-item" id="header-avatar-trigger" style="cursor: pointer; display: flex; align-items: center; gap: 8px;" title="Ver Perfil y Ajustes">
+            <div class="hud-avatar-wrapper">
+              <img id="header-avatar-img" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23FF4500'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z'/></svg>" alt="Avatar">
+            </div>
+            <div style="display: flex; flex-direction: column;">
+              <span class="hud-status-label" style="font-size: 0.7rem; line-height: 1;">OPERADOR:</span>
+              <span class="hud-status-val" id="hud-user-name" style="font-size: 0.95rem;">GUEST_USER</span>
+            </div>
+          </div>
+          <div class="hud-status-item">
+            <span class="led-indicator" id="led-indicator"></span>
+            <div style="display: flex; flex-direction: column;">
+              <span class="hud-status-label" style="font-size: 0.7rem; line-height: 1;">ENLACE:</span>
+              <span class="hud-status-val" id="val-conex-status" style="font-size: 0.95rem;">BUSCANDO...</span>
+            </div>
+          </div>
+          <button class="btn-menu-toggle" id="menu-toggle-btn">MENÚ</button>
+          <button class="btn-logout" id="logout-btn">DESCONECTAR</button>
+        </div>
+      </header>
+
+      <!-- REJILLA DE PANELES HUD -->
+      <main class="hud-grid">
+        
+        <!-- PANEL IZQUIERDO: TELEMETRÍA DEL SENSOR -->
+        <section class="hud-card left-panel bracket-decor">
+          <div class="card-header-line"></div>
+          <h2 class="hud-card-title">TELEMETRÍA ESP32</h2>
+          
+          <div class="telemetry-values">
+            <div class="telemetry-row">
+              <span class="telemetry-label">SERVIDOR</span>
+              <span class="telemetry-value" id="val-server-ip" style="font-size:1.1rem; color:var(--text-sec);">127.0.0.1:3000</span>
+            </div>
+            <div class="telemetry-row">
+              <span class="telemetry-label">CONECTIVIDAD</span>
+              <span class="telemetry-value" id="val-conectividad" style="font-size:0.95rem; color:var(--secondary);">STAND-BY</span>
+            </div>
+            <div class="telemetry-row">
+              <span class="telemetry-label">SEÑAL IoT (Sensor)</span>
+              <span class="telemetry-value" id="val-sensor" style="font-size:1.8rem;">0.0 <span class="telemetry-unit">%</span></span>
+            </div>
+            <div class="telemetry-row">
+              <span class="telemetry-label">PROTOCOLO</span>
+              <span class="telemetry-value" id="val-protocolo" style="font-size:1.1rem;">MQTT / TCP</span>
+            </div>
+          </div>
+          
+          <div class="bracket-bottom"></div>
+        </section>
+
+        <!-- PANEL CENTRAL: GRÁFICO DE SEÑAL EN TIEMPO REAL -->
+        <section class="hud-card center-panel bracket-decor">
+          <div class="card-header-line"></div>
+          <h2 class="hud-card-title">ESPECTRÓGRAFO DE SEÑAL TELEMÉTRICA</h2>
+          
+          <div class="chart-container">
+            <canvas id="signal-chart"></canvas>
+          </div>
+          
+          <div class="bracket-bottom"></div>
+        </section>
+
+        <!-- PANEL DERECHO: INTERRUPTOR ON/OFF BOMBILLO -->
+        <section class="hud-card right-panel bracket-decor">
+          <div class="card-header-line"></div>
+          <h2 class="hud-card-title">CONTROL REMOTO</h2>
+          
+          <div class="control-module">
+            <div class="control-status-text">BOMBILLO: <span id="power-status-text"><span class="status-off">INACTIVO (OFF)</span></span></div>
+            
+            <div class="power-button-container">
+              <!-- Botón Power circular con Ícono ⏻ -->
+              <button class="power-btn" id="power-btn" aria-label="Toggle Power Switch">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A9,9 0 0,0 21,12A9,9 0 0,0 12,3M12,5A7,7 0 0,1 19,12A7,7 0 0,1 12,19A7,7 0 0,1 5,12A7,7 0 0,1 12,5M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,9V12H9V12A3,3 0 0,1 12,9Z" style="display: none;" />
+                  <!-- Ícono clásico ⏻ -->
+                  <path d="M11.5,2H12.5V10H11.5V2M18.36,4.64L19.07,3.93C21.8,6.66 22,11.03 19.5,14C17,16.97 12.58,17.5 9.5,15.17C6.42,12.83 5.37,8.81 7,5.5L7.9,6.4C6.7,8.7 7.4,11.5 9.5,13.1C11.6,14.7 14.6,14.4 16.4,12.3C18.2,10.2 18,7.1 16,5L15.3,5.7C15,5.4 15.3,5.7 15.3,5.7" style="transform: scale(1.1); transform-origin: center;" />
+                </svg>
+              </button>
+              
+              <!-- Anillos giratorios visuales de adorno -->
+              <div class="power-ring"></div>
+            </div>
+          </div>
+          
+          <div class="bracket-bottom"></div>
+        </section>
+
+        <!-- PANEL INFERIOR: HISTORIAL DE LECTURAS -->
+        <section class="hud-card bottom-panel bracket-decor">
+          <div class="card-header-line"></div>
+          <h2 class="hud-card-title">HISTORIAL DE LECTURAS TELEMÉTRICAS (MQTT PACKAGES INGESTED)</h2>
+          
+          <div class="table-wrapper">
+            <table class="hud-table">
+              <thead>
+                <tr>
+                  <th>UUID LECTURA</th>
+                  <th>DISPOSITIVO ORIGEN</th>
+                  <th>VALOR ADQUIRIDO</th>
+                  <th>TIMESTAMP (DATE_TIME)</th>
+                </tr>
+              </thead>
+              <tbody id="table-body">
+                <!-- Se rellena con JS -->
+                <tr>
+                  <td colspan="4" style="text-align: center; color: var(--text-sec); font-family: var(--font-data);">BUSCANDO SEÑAL TELEMÉTRICA...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          
+          <div class="bracket-bottom"></div>
+        </section>
+
+      </main>
+
+    </div>
+
+    <!-- ==========================================
+         4. DRAWER MENÚ HUD (DESPLEGABLE)
+         ========================================== -->
+    <div id="hud-side-drawer" class="hud-drawer">
+      <div class="hud-drawer-header">
+        <h3 class="hud-drawer-title">[ PANEL DE CONTROL OPERACIONES ]</h3>
+        <button class="hud-drawer-close" id="menu-close-btn">[ X ]</button>
+      </div>
+      
+      <div class="hud-drawer-content">
+        <!-- SECCIÓN 1: PERFIL DEL OPERADOR -->
+        <div class="drawer-section bracket-decor">
+          <div class="card-header-line"></div>
+          <h4 class="section-title">// PERFIL DEL OPERADOR</h4>
+          
+          <div class="profile-avatar-container">
+            <div class="profile-avatar-glow">
+              <img id="drawer-avatar-preview" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23FF4500'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z'/></svg>" alt="Avatar Preview">
+              <div class="avatar-upload-overlay" id="avatar-overlay-btn">
+                <span>SUBIR</span>
+              </div>
+            </div>
+            <input type="file" id="avatar-file-input" accept="image/*" style="display: none;">
+            <p class="avatar-help-text">Clic en círculo para cargar foto (.jpg, .png)</p>
+          </div>
+          
+          <div class="form-group drawer-form-group">
+            <label for="drawer-operator-name">Identificador Nombre</label>
+            <input type="text" id="drawer-operator-name" placeholder="OPERADOR">
+          </div>
+          
+          <div class="form-group drawer-form-group">
+            <label for="drawer-operator-email">Enlace Frecuencia (Email)</label>
+            <input type="email" id="drawer-operator-email" placeholder="operador@sena.edu.co">
+          </div>
+          
+          <button type="button" class="btn-neon btn-small" id="save-profile-btn" style="width: 100%;">ACTUALIZAR SISTEMA</button>
+          <div class="bracket-bottom"></div>
+        </div>
+        
+        <!-- SECCIÓN 2: PROTOCOLO DE CONEXIÓN -->
+        <div class="drawer-section bracket-decor">
+          <div class="card-header-line"></div>
+          <h4 class="section-title">// PROTOCOLO DE ENLACE (CONEXIÓN)</h4>
+          
+          <div class="protocol-selector">
+            <div class="protocol-option" id="proto-http" data-protocol="HTTP">
+              <span class="proto-indicator"></span>
+              <span class="proto-text">HTTP (REST API)</span>
+            </div>
+            <div class="protocol-option" id="proto-mqtt" data-protocol="MQTT">
+              <span class="proto-indicator"></span>
+              <span class="proto-text">MQTT (TCP/BROKER)</span>
+            </div>
+          </div>
+          <div class="bracket-bottom"></div>
+        </div>
+        
+        <!-- SECCIÓN 3: QUIÉNES SOMOS -->
+        <div class="drawer-section bracket-decor">
+          <div class="card-header-line"></div>
+          <h4 class="section-title">// INTEGRIDAD DEL NÚCLEO (QUIÉNES SOMOS)</h4>
+          
+          <div class="sena-credits-card">
+            <div class="sena-credits-logo"></div>
+            <p class="sena-credits-text">
+              "Somos aprendices del Sena, con grandes capacidades de crear e inovar grandes cosas."
+            </p>
+            <div class="sena-credits-footer">
+              <span>SENA OPERATIVE CORE v1.0.4</span>
+              <span>ESTADO: ÓPTIMO</span>
+            </div>
+          </div>
+          <div class="bracket-bottom"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BANNER DE NOTIFICACIONES SCI-FI -->
+    <div class="notification-banner" id="notification-toast">
+      <svg class="notification-icon" viewBox="0 0 24 24">
+        <path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4M11,7V13H13V7H11M11,15V17H13V15H11Z"/>
+      </svg>
+      <div style="display:flex; flex-direction:column; gap: 3px;">
+        <span style="color:var(--primary); font-weight:bold; letter-spacing:1px; font-size:0.8rem; text-transform:uppercase;">ALERT LOG</span>
+        <span id="toast-msg" style="color:var(--text-main); font-size:0.95rem;"></span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Scripts de la Aplicación -->
+  <script src="js/app.js"></script>
+</body>
+</html>

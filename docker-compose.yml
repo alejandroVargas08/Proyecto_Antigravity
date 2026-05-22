@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  # Base de Datos PostgreSQL
+  postgres:
+    image: postgres:15-alpine
+    container_name: scifi_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cyber_db_pass_2026}
+      POSTGRES_DB: ${DB_NAME:-iot_scifi}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # Broker MQTT Mosquitto
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: scifi_mosquitto
+    restart: always
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+
+  # Servidor Backend NestJS
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: scifi_backend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-cyber_db_pass_2026}
+      - DB_NAME=${DB_NAME:-iot_scifi}
+      - MQTT_HOST=mosquitto
+      - MQTT_PORT=1883
+      - JWT_SECRET=${JWT_SECRET:-cyber_secret_key_ultra_secure_2026}
+      - PASSWORD_SALT=${PASSWORD_SALT:-cyber_salt_key_2026}
+    depends_on:
+      - postgres
+      - mosquitto
+
+volumes:
+  pgdata:
+  mosquitto_data:
+  mosquitto_log:
